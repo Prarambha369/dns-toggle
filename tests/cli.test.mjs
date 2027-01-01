@@ -5,8 +5,9 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync, writeFileSync, readFileSync, chmodSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
-const CLI = new URL('../bin/dns-toggle', import.meta.url).pathname;
+const CLI = fileURLToPath(new URL('../bin/dns-toggle', import.meta.url));
 
 function withFakeNmcli(fn) {
     const dir = mkdtempSync(join(tmpdir(), 'dns-toggle-test-'));
@@ -21,7 +22,7 @@ esac
     chmodSync(join(dir, 'nmcli'), 0o755);
     const run = (...args) => execFileSync(CLI, args, {
         encoding: 'utf8',
-        env: {PATH: `${dir}:/usr/bin:/bin`, HOME: dir, DNS_TOGGLE_SERVERS: '9.9.9.9 2620:fe::fe'},
+        env: {PATH: `${dir}:/usr/bin:/bin`, HOME: dir, DNS_TOGGLE_SERVERS: '9.9.9.9 2620:fe::fe', ...run.env},
     });
     try {
         fn(run, () => readFileSync(log, 'utf8').trim().split('\n'));
@@ -59,5 +60,13 @@ test('off clears the servers; on defaults to cloudflare', () => {
 test('bad preset fails before touching nmcli', () => {
     withFakeNmcli(run => {
         assert.throws(() => run('--set', 'nope'), /unknown preset/);
+    });
+});
+
+test('custom servers that only fit a disabled family are refused', () => {
+    withFakeNmcli((run, calls) => {
+        run.env = {DNS_TOGGLE_SERVERS: '2620:fe::fe'};
+        assert.throws(() => run('--set', 'custom'), /turned off/);
+        assert.ok(!calls().some(c => c.includes('modify')));
     });
 });

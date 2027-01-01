@@ -9,6 +9,8 @@ export default defineConfig([
     {
         ignores: ['node_modules', 'dist'],
     }, {
+        languageOptions: {globals: {global: 'readonly'}},
+    }, {
         rules: {
             camelcase: ['error', {properties: 'never'}],
             'consistent-return': 'error',

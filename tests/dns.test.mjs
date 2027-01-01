@@ -90,3 +90,14 @@ test('friendlyError uses plain words', () => {
     assert.match(friendlyError('Error: NetworkManager is not running.', 8), /not running/);
     assert.equal(friendlyError('Error: unknown device wlx0.', 10), 'unknown device wlx0.');
 });
+
+test('never leaves a connection without DNS; matches on IPv6-only', () => {
+    assert.throws(() => buildModifyArgv('U', {ipv4: [], ipv6: ['2620:fe::fe']},
+        {ipv4Method: 'auto', ipv6Method: 'disabled'}), /turned off/);
+    assert.throws(() => buildModifyArgv('U', null, {ipv4Method: 'manual', ipv6Method: 'disabled'}), /fixed IP/);
+    assert.equal(buildModifyArgv('U', serversFor('google'), {ipv4Method: 'auto', ipv6Method: 'link-local'}).length, 9);
+    assert.equal(matchPreset({
+        ipv4Method: 'disabled', ipv6Method: 'auto', ipv4: [],
+        ipv6: ['2001:4860:4860::8888', '2001:4860:4860::8844'], ignoreAuto: true,
+    }), 'google');
+});

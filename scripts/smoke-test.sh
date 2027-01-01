@@ -64,6 +64,10 @@ state() { gnome-extensions info "$UUID" 2>/dev/null | sed -n 's/.*State: //p'; }
 dbus-run-session -- sh -c '
   gsettings set org.gnome.shell disable-user-extensions false
   gsettings set org.gnome.shell enabled-extensions "$ENABLED"
+  if [ -d /shots ]; then
+    gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"
+    gsettings set org.gnome.desktop.interface color-scheme prefer-dark
+  fi
   gnome-shell --headless --virtual-monitor 1280x800 >/tmp/shell.log 2>&1 &
   SHELL_PID=$!
   for i in $(seq 60); do

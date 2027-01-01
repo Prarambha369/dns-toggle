@@ -14,7 +14,7 @@ set -euo pipefail
 
 SCHEMA=org.gnome.shell.extensions.dns-toggle
 UPLINK_TYPES=" 802-3-ethernet 802-11-wireless gsm cdma bond vlan team pppoe bluetooth "
-DNS_METHODS=" auto dhcp manual link-local "
+DNS_METHODS=" auto dhcp manual "   # methods that accept DNS servers
 
 die() { echo "dns-toggle: $*" >&2; exit 1; }
 
@@ -74,7 +74,9 @@ find_connection() {
 
 # Sets IPV4_METHOD IPV6_METHOD IPV4_DNS IPV6_DNS IGNORE_AUTO for $CONN_UUID.
 read_dns() {
-    local key value
+    local key value out
+    out=$(nmcli -t -f ipv4.method,ipv4.ignore-auto-dns,ipv4.dns,ipv6.method,ipv6.ignore-auto-dns,ipv6.dns \
+        connection show uuid "$CONN_UUID") || die "could not read the settings of $CONN_NAME"
     IPV4_METHOD=auto IPV6_METHOD=auto IPV4_DNS="" IPV6_DNS="" IGNORE_AUTO=no
     while IFS=: read -r key value; do
         value=${value//\\:/:}
@@ -85,8 +87,7 @@ read_dns() {
             ipv6.dns) IPV6_DNS=${value//,/ } ;;
             ipv4.ignore-auto-dns|ipv6.ignore-auto-dns) if [[ $value == yes ]]; then IGNORE_AUTO=yes; fi ;;
         esac
-    done < <(nmcli -t -f ipv4.method,ipv4.ignore-auto-dns,ipv4.dns,ipv6.method,ipv6.ignore-auto-dns,ipv6.dns \
-        connection show uuid "$CONN_UUID")
+    done <<<"$out"
 }
 
 current_preset() {
@@ -95,7 +96,11 @@ current_preset() {
     for p in cloudflare google adguard nextdns; do
         pair=$( (servers_for "$p") 2>/dev/null) || continue
         v4=${pair%%|*} v6=${pair#*|}
-        if [[ $IPV4_DNS == "$v4" && ( -z $IPV6_DNS || $IPV6_DNS == "$v6" ) ]]; then echo "$p"; return; fi
+        # A family that cannot hold DNS (e.g. IPv6 off) is not compared.
+        if [[ ( $DNS_METHODS != *" $IPV4_METHOD "* || $IPV4_DNS == "$v4" ) &&
+              ( $DNS_METHODS != *" $IPV6_METHOD "* || -z $IPV6_DNS || $IPV6_DNS == "$v6" ) ]]; then
+            echo "$p"; return
+        fi
     done
     echo custom
 }
@@ -125,11 +130,19 @@ apply() {
     find_connection
     read_dns
     local -a argv=(nmcli connection modify uuid "$CONN_UUID")
-    if [[ $DNS_METHODS == *" $IPV4_METHOD "* ]]; then
-        argv+=(ipv4.dns "${v4// /,}" ipv4.ignore-auto-dns "$([[ -n $v4 ]] && echo yes || echo no)")
+    local fam method list usable=no auto_ok=no
+    for fam in ipv4 ipv6; do
+        if [[ $fam == ipv4 ]]; then method=$IPV4_METHOD list=$v4; else method=$IPV6_METHOD list=$v6; fi
+        [[ $DNS_METHODS == *" $method "* ]] || continue
+        argv+=("$fam.dns" "${list// /,}" "$fam.ignore-auto-dns" "$([[ -n $list ]] && echo yes || echo no)")
+        if [[ -n $list ]]; then usable=yes; fi
+        if [[ $method == auto || $method == dhcp ]]; then auto_ok=yes; fi
+    done
+    if [[ $preset != auto && $usable == no ]]; then
+        die "none of these DNS servers can be used: $CONN_NAME has that IP version turned off"
     fi
-    if [[ $DNS_METHODS == *" $IPV6_METHOD "* ]]; then
-        argv+=(ipv6.dns "${v6// /,}" ipv6.ignore-auto-dns "$([[ -n $v6 ]] && echo yes || echo no)")
+    if [[ $preset == auto && $auto_ok == no ]]; then
+        die "$CONN_NAME uses a fixed IP address, so it has no automatic DNS; pick a preset instead"
     fi
     "${argv[@]}"
     nmcli device reapply "$CONN_DEVICE" >/dev/null || nmcli connection up uuid "$CONN_UUID" >/dev/null

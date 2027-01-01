@@ -181,12 +181,13 @@ class DnsIndicator extends SystemIndicator {
             return;
         }
 
-        let servers;
+        let argv;
         try {
-            servers = serversFor(id, this._config());
+            argv = buildModifyArgv(conn.uuid, serversFor(id, this._config()), this._state.dns);
         } catch (e) {
             Main.notify(TITLE, e.message);
-            this._openPreferences();
+            if (id === 'nextdns' || id === 'custom')
+                this._openPreferences();
             return;
         }
         if (id !== 'auto')
@@ -194,11 +195,11 @@ class DnsIndicator extends SystemIndicator {
 
         this._busy = true;
         this._render();
-        let result = await run(buildModifyArgv(conn.uuid, servers, this._state.dns));
-        if (result.ok) {
+        let result = await run(argv);
+        if (result.ok && !this._destroyed) {
             // Reapply keeps the connection up; fall back to reconnecting if the device refuses.
             result = await run(['nmcli', 'device', 'reapply', conn.device]);
-            if (!result.ok)
+            if (!result.ok && !this._destroyed)
                 result = await run(['nmcli', 'connection', 'up', 'uuid', conn.uuid]);
         }
         this._busy = false;
