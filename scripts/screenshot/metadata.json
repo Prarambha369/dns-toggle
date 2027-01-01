@@ -1,0 +1,6 @@
+{
+  "uuid": "dns-toggle-shots@local",
+  "name": "DNS Toggle screenshots (test only)",
+  "description": "Fills DNS Toggle with sample data and saves screenshots. Used by scripts/smoke-test.sh; never shipped.",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}

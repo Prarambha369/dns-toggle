@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.dns-toggle" path="/org/gnome/shell/extensions/dns-toggle/">
+    <key name="preset" type="s">
+      <choices>
+        <choice value="cloudflare"/>
+        <choice value="google"/>
+        <choice value="adguard"/>
+        <choice value="nextdns"/>
+        <choice value="custom"/>
+      </choices>
+      <default>'cloudflare'</default>
+      <summary>DNS used when the quick toggle is switched on</summary>
+      <description>Updated to the last DNS picked from the menu.</description>
+    </key>
+    <key name="custom-servers" type="s">
+      <default>''</default>
+      <summary>Custom DNS servers</summary>
+      <description>IPv4 and IPv6 addresses separated by spaces or commas.</description>
+    </key>
+    <key name="nextdns-id" type="s">
+      <default>''</default>
+      <summary>NextDNS configuration ID</summary>
+      <description>The 6-character ID shown on my.nextdns.io.</description>
+    </key>
+  </schema>
+</schemalist>
