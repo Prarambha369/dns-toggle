@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build the installable extension zip in dist/.
-# Uses `gnome-extensions pack` when available, otherwise plain zip.
+# Plain zip, not `gnome-extensions pack`: GNOME 45+ compiles extension schemas
+# itself, so the zip ships only the XML and no gschemas.compiled.
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -11,16 +12,10 @@ ZIP="$OUT/$UUID.shell-extension.zip"
 mkdir -p "$OUT"
 rm -f "$ZIP"
 
-if command -v gnome-extensions >/dev/null 2>&1; then
-    gnome-extensions pack "$ROOT" --force --out-dir="$OUT" \
-        --extra-source=lib --extra-source=icons --extra-source=LICENSE
-else
-    # GNOME 45+ compiles extension schemas itself, so ship only the XML.
-    glib-compile-schemas --strict --dry-run "$ROOT/schemas"
-    (CDPATH= cd -- "$ROOT" && zip -qr "$ZIP" \
-        metadata.json extension.js prefs.js LICENSE lib icons \
-        schemas/org.gnome.shell.extensions.dns-toggle.gschema.xml)
-fi
+glib-compile-schemas --strict --dry-run "$ROOT/schemas"
+(CDPATH= cd -- "$ROOT" && zip -qr "$ZIP" \
+    metadata.json extension.js prefs.js LICENSE lib icons \
+    schemas/org.gnome.shell.extensions.dns-toggle.gschema.xml)
 
 echo "$ZIP"
 unzip -l "$ZIP"

@@ -12,7 +12,6 @@ const REPO = 'https://github.com/Prarambha369/dns-toggle';
 export default class DnsTogglePreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
-        window._settings = settings; // keep alive as long as the window
         const page = new Adw.PreferencesPage({title: 'DNS', icon_name: 'network-workgroup-symbolic'});
         window.add(page);
 
@@ -32,7 +31,8 @@ export default class DnsTogglePreferences extends ExtensionPreferences {
         };
         syncCombo();
         combo.connect('notify::selected', () => settings.set_string('preset', PRESETS[combo.selected].id));
-        settings.connect('changed::preset', syncCombo);
+        const presetChangedId = settings.connect('changed::preset', syncCombo);
+        window.connect('close-request', () => settings.disconnect(presetChangedId));
         toggleGroup.add(combo);
 
         // Custom servers

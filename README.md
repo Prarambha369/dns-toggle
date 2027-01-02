@@ -3,6 +3,10 @@
 **DNS Toggle** is a GNOME Shell extension that adds a **DNS** toggle to Quick Settings.
 Switch it on to use a public DNS, switch it off to go back to the DNS your router or ISP gives you.
 
+<p align="center">
+  <img src="assets/screenshots/preset-menu.png" alt="The DNS toggle in Quick Settings with its preset menu open" width="380">
+  <img src="assets/screenshots/preferences.png" alt="The DNS Toggle preferences window" width="420">
+</p>
 
 - **One click**: the toggle uses your favourite DNS; off means automatic again.
 - **Presets**: Automatic, Cloudflare, Google, AdGuard, NextDNS (with your ID) and your own servers, for IPv4 and IPv6.

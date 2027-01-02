@@ -3,3 +3,4 @@ schemas/gschemas.compiled
 dist/
 node_modules/
 graphify-out/
+assets/screenshots/done

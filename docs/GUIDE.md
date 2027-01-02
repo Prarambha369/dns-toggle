@@ -19,11 +19,13 @@ You need NetworkManager (every standard GNOME system has it).
 
 Open Quick Settings (the top-right corner of the screen). You will see a new **DNS** button.
 
+![The DNS button in Quick Settings](../assets/screenshots/quick-settings.png)
 
 - **Click the button** to switch between *Automatic* and your chosen DNS (Cloudflare at first).
 - **Click the arrow** next to it to pick a different DNS. The one you pick becomes the new default for the button.
 - While a custom DNS is on, a small **globe** shows in the top bar.
 
+![The preset menu, with Cloudflare picked](../assets/screenshots/preset-menu.png)
 
 The menu header shows the connection being changed (for example *Home Wi-Fi*).
 DNS Toggle only changes that connection: other Wi-Fi networks keep their own settings.
@@ -44,6 +46,7 @@ DNS Toggle only changes that connection: other Wi-Fi networks keep their own set
 These two need setting up first. Choose **DNS Settings** at the bottom of the menu
 (or open DNS Toggle in the Extensions app):
 
+![The DNS Toggle settings window](../assets/screenshots/preferences.png)
 
 - **NextDNS**: copy the 6-character ID from the *Setup* page at my.nextdns.io, paste it, and press the check mark.
   On networks without IPv6, also turn on *Link IP* on that NextDNS page, or NextDNS cannot tell the queries are yours.
