@@ -1,0 +1,6 @@
+schemas/gschemas.compiled
+*.shell-extension.zip
+dist/
+node_modules/
+graphify-out/
+assets/screenshots/done

@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# dns-toggle: switch the active NetworkManager connection between its automatic
+# (router/ISP) DNS and a public DNS. Same presets as the GNOME extension.
+#
+#   dns-toggle status          show the connection and the DNS it uses
+#   dns-toggle on [preset]     use a custom DNS (default: cloudflare, or $DNS_TOGGLE_PRESET)
+#   dns-toggle off             go back to automatic DNS
+#   dns-toggle --set <preset>  auto | cloudflare | google | adguard | nextdns | custom
+#
+# nextdns reads $NEXTDNS_ID; custom reads $DNS_TOGGLE_SERVERS ("9.9.9.9 2620:fe::fe").
+# If unset, both fall back to the extension's settings (gsettings), when installed.
+set -euo pipefail
+
+SCHEMA=org.gnome.shell.extensions.dns-toggle
+UPLINK_TYPES=" 802-3-ethernet 802-11-wireless gsm cdma bond vlan team pppoe bluetooth "
+DNS_METHODS=" auto dhcp manual "   # methods that accept DNS servers
+
+die() { echo "dns-toggle: $*" >&2; exit 1; }
+
+usage() { sed -n '3,12s/^# \{0,1\}//p' "$0"; }
+
+setting() {
+    gsettings --schemadir "${XDG_DATA_HOME:-$HOME/.local/share}/gnome-shell/extensions/dns-toggle@misterbashyal/schemas" \
+        get "$SCHEMA" "$1" 2>/dev/null | sed "s/^'//; s/'$//" || true
+}
+
+# Prints "ipv4 servers|ipv6 servers" (space-separated) for a preset.
+servers_for() {
+    case $1 in
+        cloudflare) echo "1.1.1.1 1.0.0.1|2606:4700:4700::1111 2606:4700:4700::1001" ;;
+        google)     echo "8.8.8.8 8.8.4.4|2001:4860:4860::8888 2001:4860:4860::8844" ;;
+        adguard)    echo "94.140.14.14 94.140.15.15|2a10:50c0::ad1:ff 2a10:50c0::ad2:ff" ;;
+        nextdns)
+            local id=${NEXTDNS_ID:-$(setting nextdns-id)}
+            id=${id,,}
+            [[ $id =~ ^[0-9a-f]{6}$ ]] || die "set NEXTDNS_ID to your 6-character NextDNS ID"
+            echo "45.90.28.0 45.90.30.0|2a07:a8c0::${id:0:2}:${id:2} 2a07:a8c1::${id:0:2}:${id:2}" ;;
+        custom)
+            local list=${DNS_TOGGLE_SERVERS:-$(setting custom-servers)} v4="" v6="" s
+            [[ -n ${list// /} ]] || die "set DNS_TOGGLE_SERVERS, e.g. DNS_TOGGLE_SERVERS=\"9.9.9.9 2620:fe::fe\""
+            for s in ${list//,/ }; do
+                if [[ $s =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then v4+="$s "
+                elif [[ $s =~ ^[0-9a-fA-F:]+$ && $s == *:* ]]; then v6+="${s,,} "
+                else die "\"$s\" is not an IP address"; fi
+            done
+            echo "${v4% }|${v6% }" ;;
+        *) die "unknown preset \"$1\" (try: auto cloudflare google adguard nextdns custom)" ;;
+    esac
+}
+
+preset_name() {
+    case $1 in
+        auto) echo Automatic ;; cloudflare) echo Cloudflare ;; google) echo Google ;;
+        adguard) echo AdGuard ;; nextdns) echo NextDNS ;; *) echo Custom ;;
+    esac
+}
+
+# Sets CONN_NAME CONN_UUID CONN_DEVICE for the first active uplink connection.
+find_connection() {
+    command -v nmcli >/dev/null || die "nmcli not found: DNS Toggle needs NetworkManager"
+    local line name uuid type device
+    while IFS= read -r line; do
+        # Terse output escapes ":" in names as "\:"; protect it while splitting.
+        line=${line//\\:/$'\x01'}
+        IFS=: read -r name uuid type device <<<"$line"
+        if [[ -n $uuid && -n $device && $UPLINK_TYPES == *" $type "* ]]; then
+            CONN_NAME=${name//$'\x01'/:} CONN_UUID=$uuid CONN_DEVICE=$device
+            return 0
+        fi
+    done < <(nmcli -t -f NAME,UUID,TYPE,DEVICE connection show --active)
+    die "no active Wi-Fi or Ethernet connection"
+}
+
+# Sets IPV4_METHOD IPV6_METHOD IPV4_DNS IPV6_DNS IGNORE_AUTO for $CONN_UUID.
+read_dns() {
+    local key value out
+    out=$(nmcli -t -f ipv4.method,ipv4.ignore-auto-dns,ipv4.dns,ipv6.method,ipv6.ignore-auto-dns,ipv6.dns \
+        connection show uuid "$CONN_UUID") || die "could not read the settings of $CONN_NAME"
+    IPV4_METHOD=auto IPV6_METHOD=auto IPV4_DNS="" IPV6_DNS="" IGNORE_AUTO=no
+    while IFS=: read -r key value; do
+        value=${value//\\:/:}
+        case $key in
+            ipv4.method) IPV4_METHOD=$value ;;
+            ipv6.method) IPV6_METHOD=$value ;;
+            ipv4.dns) IPV4_DNS=${value//,/ } ;;
+            ipv6.dns) IPV6_DNS=${value//,/ } ;;
+            ipv4.ignore-auto-dns|ipv6.ignore-auto-dns) if [[ $value == yes ]]; then IGNORE_AUTO=yes; fi ;;
+        esac
+    done <<<"$out"
+}
+
+current_preset() {
+    if [[ $IGNORE_AUTO != yes || -z "$IPV4_DNS$IPV6_DNS" ]]; then echo auto; return; fi
+    local p v4 v6 pair
+    for p in cloudflare google adguard nextdns; do
+        pair=$( (servers_for "$p") 2>/dev/null) || continue
+        v4=${pair%%|*} v6=${pair#*|}
+        # A family that cannot hold DNS (e.g. IPv6 off) is not compared.
+        if [[ ( $DNS_METHODS != *" $IPV4_METHOD "* || $IPV4_DNS == "$v4" ) &&
+              ( $DNS_METHODS != *" $IPV6_METHOD "* || -z $IPV6_DNS || $IPV6_DNS == "$v6" ) ]]; then
+            echo "$p"; return
+        fi
+    done
+    echo custom
+}
+
+status() {
+    find_connection
+    read_dns
+    local p; p=$(current_preset)
+    echo "Connection: $CONN_NAME ($CONN_DEVICE)"
+    if [[ $p == auto ]]; then
+        echo "DNS: Automatic (from your network)"
+    else
+        echo "DNS: $(preset_name "$p") (${IPV4_DNS}${IPV4_DNS:+${IPV6_DNS:+ }}${IPV6_DNS})"
+    fi
+    if command -v resolvectl >/dev/null; then
+        local now; now=$(resolvectl dns "$CONN_DEVICE" 2>/dev/null | sed 's/^[^:]*: *//') || true
+        if [[ -n $now ]]; then echo "In use now: $now"; fi
+    fi
+}
+
+apply() {
+    local preset=$1 v4="" v6="" pair
+    if [[ $preset != auto ]]; then
+        pair=$(servers_for "$preset") || exit 1
+        v4=${pair%%|*} v6=${pair#*|}
+    fi
+    find_connection
+    read_dns
+    local -a argv=(nmcli connection modify uuid "$CONN_UUID")
+    local fam method list usable=no auto_ok=no
+    for fam in ipv4 ipv6; do
+        if [[ $fam == ipv4 ]]; then method=$IPV4_METHOD list=$v4; else method=$IPV6_METHOD list=$v6; fi
+        [[ $DNS_METHODS == *" $method "* ]] || continue
+        argv+=("$fam.dns" "${list// /,}" "$fam.ignore-auto-dns" "$([[ -n $list ]] && echo yes || echo no)")
+        if [[ -n $list ]]; then usable=yes; fi
+        if [[ $method == auto || $method == dhcp ]]; then auto_ok=yes; fi
+    done
+    if [[ $preset != auto && $usable == no ]]; then
+        die "none of these DNS servers can be used: $CONN_NAME has that IP version turned off"
+    fi
+    if [[ $preset == auto && $auto_ok == no ]]; then
+        die "$CONN_NAME uses a fixed IP address, so it has no automatic DNS; pick a preset instead"
+    fi
+    "${argv[@]}"
+    nmcli device reapply "$CONN_DEVICE" >/dev/null || nmcli connection up uuid "$CONN_UUID" >/dev/null
+    echo "DNS for $CONN_NAME: $(preset_name "$preset")"
+}
+
+case ${1:-status} in
+    status) status ;;
+    on) preset=${2:-${DNS_TOGGLE_PRESET:-$(setting preset)}}; apply "${preset:-cloudflare}" ;;
+    off) apply auto ;;
+    --set|set) [[ -n ${2:-} ]] || die "--set needs a preset"; apply "$2" ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

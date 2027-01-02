@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="320" viewBox="0 0 1280 320">
+  <title>DNS Toggle</title>
+  <rect width="1280" height="320" rx="24" fill="#f6f5f4"/>
+  <image x="96" y="64" width="192" height="192" xlink:href="logo.svg"/>
+  <text x="340" y="150" font-family="Adwaita Sans, Cantarell, Inter, sans-serif" font-size="72" font-weight="800" fill="#241f31">DNS Toggle</text>
+  <text x="342" y="210" font-family="Adwaita Sans, Cantarell, Inter, sans-serif" font-size="32" fill="#5e5c64">Your network's DNS or a public one, one click in Quick Settings</text>
+</svg>
