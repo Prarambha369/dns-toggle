@@ -55,7 +55,7 @@ class DnsIndicator extends SystemIndicator {
 
         this._toggle = new QuickMenuToggle({title: 'DNS', gicon, toggleMode: false});
         this._toggle.menu.setHeader(gicon, 'DNS', '');
-        this._toggle.connect('clicked', () => this._apply(
+        this._clickedId = this._toggle.connect('clicked', () => this._apply(
             this._toggle.checked ? 'auto' : this._settings.get_string('preset')));
         this._menuOpenId = this._toggle.menu.connect('open-state-changed', (_menu, open) => {
             if (open)
@@ -224,6 +224,7 @@ class DnsIndicator extends SystemIndicator {
         for (const id of this._dbusIds)
             Gio.DBus.system.signal_unsubscribe(id);
         this._dbusIds = [];
+        this._toggle.disconnect(this._clickedId);
         this._toggle.menu.disconnect(this._menuOpenId);
         this._settings.disconnect(this._settingsChangedId);
         this._settings = null;

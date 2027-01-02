@@ -9,7 +9,7 @@ A rewrite for extensions.gnome.org.
 - All commands run asynchronously, so the shell never freezes. Updates when NetworkManager reports a change instead of polling every 20 seconds.
 - IPv6 servers for every preset; new NextDNS and Custom presets; Preferences window for them.
 - Errors are shown in plain words.
-- Supports GNOME 45 to 51.
+- Supports GNOME 45 to 50 (also loads on 51; listed once the extensions.gnome.org checker accepts it).
 - Ships the `dns-toggle` command (`on`, `off`, `status`, `--set`) in `bin/`.
 - New icon and artwork.
 
