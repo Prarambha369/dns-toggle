@@ -63,6 +63,8 @@ state() { gnome-extensions info "$UUID" 2>/dev/null | sed -n 's/.*State: //p'; }
 
 dbus-run-session -- sh -c '
   gsettings set org.gnome.shell disable-user-extensions false
+  # Still test on shells newer than metadata lists (e.g. 51 before the checker accepts it).
+  gsettings set org.gnome.shell disable-extension-version-validation true
   gsettings set org.gnome.shell enabled-extensions "$ENABLED"
   if [ -d /shots ]; then
     gsettings set org.gnome.shell welcome-dialog-last-shown-version "999"

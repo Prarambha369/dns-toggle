@@ -14,7 +14,7 @@ Switch it on to use a public DNS, switch it off to go back to the DNS your route
 - **No root**: it changes the active Wi-Fi or Ethernet connection through NetworkManager, as your own user. No helper script, no `sudo`.
 - **Command line too**: `dns-toggle on | off | status | --set <preset>` does the same from a terminal.
 
-Works on GNOME 45 to 51 with NetworkManager (with or without systemd-resolved).
+Works on GNOME 45 to 50 with NetworkManager (with or without systemd-resolved).
 
 ## Install
 

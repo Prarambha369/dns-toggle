@@ -2,7 +2,7 @@
   "uuid": "dns-toggle@misterbashyal",
   "name": "DNS Toggle",
   "description": "Switch between your network's own DNS and a public DNS with one click in Quick Settings.\n\nTurn the DNS toggle on to use your favourite DNS, off to go back to the DNS your router or ISP gives you. The menu lets you pick Cloudflare, Google, AdGuard, NextDNS (with your configuration ID) or your own servers, for IPv4 and IPv6. A small icon in the top bar shows when a custom DNS is in use.\n\nWorks with NetworkManager (and systemd-resolved). Changes only the active Wi-Fi or Ethernet connection, as your own user: no root, no password prompt on most systems.",
-  "shell-version": ["45", "46", "47", "48", "49", "50", "51"],
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
   "version-name": "2.0",
   "url": "https://github.com/Prarambha369/dns-toggle",
   "settings-schema": "org.gnome.shell.extensions.dns-toggle",
